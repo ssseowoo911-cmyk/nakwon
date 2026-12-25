@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>낙원고 대신전해드립니다</title>
+<title>[관리자] 낙원고 대신전해드립니다</title>
 <meta name="claude:search" content="인스타그램 느낌의 낙원고 대신전해드립니다 게시판. DM 창에서 할 말을 보내고 익명 또는 노익을 고르면 게시물이 올라가며, 내 계정 이름을 골라 댓글을 달 수 있다.">
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#000;--mut:#737373;--line:#dbdbdb;--soft:#efefef;--ac:#000;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -57,8 +57,24 @@ const db={doc:p=>({get:async()=>({exists:ok(await sb.rpc('list_docs')).some(r=>r
 collection:c=>({onSnapshot:(cb,fail)=>{subs.push({c,cb,fail});last=null;clearTimeout(db.t);db.t=setTimeout(sync,50)}})};
 const assets={upload:async b=>{const id=crypto.randomUUID();ok(await sb.storage.from('photos').upload(id,b,{contentType:'image/jpeg'}));return{id}}};
 window.PHOTO=U+'/storage/v1/object/public/photos/';
-window.claude={use:async k=>{if(k==='user')return{can:async()=>false,canEdit:async()=>false};if(k==='assets')return assets;
- return db}};
+const mk=(t,x,f)=>{const e=document.createElement(t);if(x)e.textContent=x;if(f)e.onclick=f;return e};
+const box=()=>{const d=mk('div');d.style.cssText='position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:24px;max-width:470px;margin:auto';document.body.append(d);return d};
+const login=()=>new Promise(done=>{const d=box(),m=mk('p'),id=mk('input'),pw=mk('input');id.type='email';id.placeholder='이메일';pw.type='password';pw.placeholder='비밀번호';
+ d.append(mk('h2','관리자 로그인'),id,pw,mk('button','로그인',async()=>{try{ok(await sb.auth.signInWithPassword({email:id.value.trim(),password:pw.value}));if(ok(await sb.rpc('is_admin'))!==true)throw Error('관리자 권한이 없어요');d.remove();done()}catch(e){m.textContent=e.message}}),m)});
+function panel(){const b=mk('button','관리',open);b.style.cssText='position:fixed;right:12px;bottom:70px;z-index:10;background:#000;color:#fff';document.body.append(b)
+ async function open(){const d=box(),m=mk('p');const run=async(n,a)=>{try{ok(await sb.rpc(n,a));d.remove();await sync();open()}catch(e){m.textContent=e.message}};
+  d.append(mk('button','닫기',()=>d.remove()),mk('button','로그아웃',async()=>{await sb.auth.signOut();location.reload()}),m,mk('h2','승인 대기 · 신고'));
+  try{for(const x of ok(await sb.rpc('admin_queue'))){const rep=x.path.startsWith('reports/'),t=rep?rows.find(r=>r.path==='posts/'+x.data.post):x,row=mk('p',(rep?'[신고] ':'')+(t?(t.data.text||'(사진)'):'삭제된 게시물')+' ');
+    if(t&&t.data.img){const i=mk('img');i.src=PHOTO+encodeURIComponent(t.data.img);i.style.cssText='display:block;max-width:160px';row.append(i)}
+    if(!rep)row.append(mk('button','승인',()=>run('admin_approve',{p:x.path})));
+    if(t)row.append(mk('button',rep?'게시물 삭제':'삭제',()=>confirmDel(t.path)));
+    if(rep)row.append(mk('button','신고 지우기',()=>run('del_doc',{p:x.path})));d.append(row)}
+   const em=mk('input');em.placeholder='관리자로 추가할 이메일';d.append(mk('h2','관리자'),em,mk('button','권한 주기',()=>run('admin_add',{e:em.value})));
+   for(const e of ok(await sb.rpc('admin_list'))){const row=mk('p',e+' ');row.append(mk('button','권한 빼기',()=>run('admin_remove',{e})));d.append(row)}
+  }catch(e){m.textContent=e.message}
+  function confirmDel(p){const y=box();y.append(mk('p','이 게시물을 삭제할까요?'),mk('button','삭제',()=>{y.remove();run('del_doc',{p})}),mk('button','취소',()=>y.remove()))}}}
+window.claude={use:async k=>{if(k==='user')return{can:async()=>true,canEdit:async()=>false};if(k==='assets')return assets;
+ const c=location.hash.slice(1);if(c){if(!(await sb.auth.getSession()).data.session)ok(await sb.auth.signInAnonymously());ok(await sb.rpc('claim_admin',{c}));history.replaceState(null,'',location.pathname)}if((await sb.rpc('is_admin')).data!==true)await login();panel();return db}};
 setInterval(()=>{if(!document.hidden)sync()},15000);
 })();
 </script>
@@ -84,10 +100,10 @@ const pic=p=>{const i=el('img','photo');if(/^[\w-]+$/.test(p.img||''))i.src=PHOT
 const shrink=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1080/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.85)};im.onerror=no;im.src=fr.result};fr.onerror=no;fr.readAsDataURL(f)});
 $('#pf').onsubmit=async e=>{e.preventDefault();const f=$('#pimg').files[0],t=$('#pcap').value.trim(),btn=e.target.querySelector('button');if(!db||!need()||(!f&&!t))return;btn.disabled=true;
  try{let img=null;if(f){const as=await claude.use('assets');if(!as){note('사진을 올릴 권한이 없어요.');btn.disabled=false;return}img=(await as.upload(await shrink(f))).id}
-  const id='p'+Date.now()+Math.random().toString(36).slice(2,7);mine.push(id);save('mine',mine);await db.doc('posts/'+id).set({own:true,by:$('#acc').value,text:t,img,at:Date.now()});e.target.reset();e.target.hidden=true;note('관리자가 승인하면 모두에게 보여요.');tab('feed')}
+  const id='p'+Date.now()+Math.random().toString(36).slice(2,7);mine.push(id);save('mine',mine);await db.doc('posts/'+id).set({own:true,by:$('#acc').value,text:t,img,at:Date.now()});e.target.reset();e.target.hidden=true;note('게시했어요.');tab('feed')}
  catch(x){note('게시물을 올리지 못했어요.')}btn.disabled=false};
 const ring=n=>{const r=el('div',n==='+'?'ring mine':'ring');r.append(el('span','',n[0]));if(n!=='+')paint(r.firstChild,n);return r};
-function show(p){$('#view').textContent=(p.by||'익명')+'\n\n'+p.text+'\n\n눌러서 닫기';if(p.story&&mine.includes(p.id)){const d=delBtn('stories',p.id);d.addEventListener('click',e=>e.stopPropagation());$('#view').append(d)}$('#view').hidden=false}
+function show(p){$('#view').textContent=(p.by||'익명')+'\n\n'+p.text+'\n\n눌러서 닫기';if(p.story){const d=delBtn('stories',p.id);d.addEventListener('click',e=>e.stopPropagation());$('#view').append(d)}$('#view').hidden=false}
 $('#view').onclick=()=>$('#view').hidden=true;
 function drawSt(){const day=stories.filter(p=>Date.now()-p.at<864e5);const add=el('button','story addst');add.append(ring('+'),el('span','','내 스토리'));add.onclick=()=>{if(!accs.length){note('스토리를 올리려면 먼저 계정을 추가해 주세요.');return}$('#sf').hidden=!$('#sf').hidden};$('#st').replaceChildren(add,...day.map(p=>{const b=el('button','story');b.append(ring(p.by),el('span','',p.by));b.onclick=()=>show({...p,story:true});return b}))}
 $('#sf').onsubmit=async e=>{e.preventDefault();const t=$('#stext').value.trim();if(!t||!db||!accs.length)return;const id='s'+Date.now()+Math.random().toString(36).slice(2,7);try{mine.push(id);save('mine',mine);await db.doc('stories/'+id).set({by:$('#acc').value,text:t,at:Date.now()});$('#stext').value='';$('#sf').hidden=true;note('')}catch(x){note('스토리를 올리지 못했어요.')}};
@@ -126,7 +142,7 @@ function draw(){
    const acts=el('div','acts'),like=el('button'),talk=el('button'),rep=el('button','','신고');
    talk.innerHTML=ic('c');talk.setAttribute('aria-label','댓글');acts.append(like,talk,rep);talk.onclick=()=>inp.focus();
    like.onclick=async()=>{if(!db)return;if(!accs.length){note('좋아요를 누르려면 계정을 추가해 주세요.');return}const by=$('#acc').value,r=db.doc('likes/'+p.id+'_'+hex(by));try{(await r.get()).exists?await r.delete():await r.set({post:p.id,by})}catch(x){note('좋아요를 저장하지 못했어요.')}};
-   rep.onclick=async()=>{try{await db.doc('reports/'+p.id+'_'+Date.now()+Math.random().toString(36).slice(2,7)).set({post:p.id,at:Date.now()});rep.textContent='신고됨';rep.disabled=true}catch(x){note('신고하지 못했어요.')}};if(mine.includes(p.id))who.append(delBtn('posts',p.id));
+   rep.onclick=async()=>{try{await db.doc('reports/'+p.id+'_'+Date.now()+Math.random().toString(36).slice(2,7)).set({post:p.id,at:Date.now()});rep.textContent='신고됨';rep.disabled=true}catch(x){note('신고하지 못했어요.')}};who.append(delBtn('posts',p.id));
    inp.placeholder='댓글 달기';inp.maxLength=200;f.append(inp,go);
    f.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim(),by=$('#acc').value;if(!t||!db)return;
     if(!accs.length){note('댓글을 달려면 먼저 계정을 추가해 주세요.');return}
@@ -136,7 +152,7 @@ function draw(){
   }
   if(feed.children[i]!==b.a)feed.insertBefore(b.a,feed.children[i]||null);
   const ls=likes.filter(l=>l.post===p.id),on=accs.length&&ls.some(l=>l.by===$('#acc').value);const wa=b.a.querySelector('.who .av');if(wa)paint(wa,p.own?p.by:OFF);b.like.innerHTML=ic('h')+Number(ls.length);b.like.className=on?'liked':'';
-  b.list.replaceChildren(...coms.filter(c=>c.post===p.id).sort((x,y)=>x.at-y.at).map(c=>{const d=el('div','c');d.append(el('b','',c.by),el('span','',c.text));if(mine.includes(c.id))d.append(delBtn('comments',c.id));return d}))
+  b.list.replaceChildren(...coms.filter(c=>c.post===p.id).sort((x,y)=>x.at-y.at).map(c=>{const d=el('div','c');d.append(el('b','',c.by),el('span','',c.text));d.append(delBtn('comments',c.id));return d}))
  });
  drawMe();drawSt()
 }
@@ -152,7 +168,7 @@ $('#pick').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
  if(a==='0'&&!accs.length){bubble('노익은 계정이 필요해요. 위에서 계정을 추가한 뒤 다시 눌러 주세요.');return}
  const t=pending;if(!t)return;pending='';$('#pick').hidden=true;
  const id='p'+Date.now()+Math.random().toString(36).slice(2,7);
- try{mine.push(id);save('mine',mine);await db.doc('posts/'+id).set({text:t,by:a==='0'?$('#acc').value:null,at:Date.now()});bubble('접수했어요. 관리자가 승인하면 모두에게 보여요.')}
+ try{mine.push(id);save('mine',mine);await db.doc('posts/'+id).set({text:t,by:a==='0'?$('#acc').value:null,at:Date.now()});bubble('접수했어요. 게시했어요.')}
  catch(x){pending=t;$('#pick').hidden=false;bubble('게시하지 못했어요. 쓰기 권한을 확인해 주세요.')}};
 $('#add').onclick=()=>$('#newacc').hidden=!$('#newacc').hidden;
 $('#newacc').onsubmit=async e=>{e.preventDefault();const n=$('#name').value.trim();if(!n||!db)return;
