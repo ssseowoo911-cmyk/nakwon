@@ -57,8 +57,8 @@ const db={doc:p=>({get:async()=>({exists:ok(await sb.rpc('list_docs')).some(r=>r
 collection:c=>({onSnapshot:(cb,fail)=>{subs.push({c,cb,fail});last=null;clearTimeout(db.t);db.t=setTimeout(sync,50)}})};
 const assets={upload:async b=>{const id=crypto.randomUUID();ok(await sb.storage.from('photos').upload(id,b,{contentType:'image/jpeg'}));return{id}}};
 window.PHOTO=U+'/storage/v1/object/public/photos/';
-window.claude={use:async k=>{if(k==='user')return{can:async()=>true,canEdit:async()=>false};if(k==='assets')return assets;
- const{data}=await sb.auth.getSession();if(!data.session)ok(await sb.auth.signInAnonymously());return db}};
+window.claude={use:async k=>{if(k==='user')return{can:async()=>false,canEdit:async()=>false};if(k==='assets')return assets;
+ return db}};
 setInterval(()=>{if(!document.hidden)sync()},15000);
 })();
 </script>
