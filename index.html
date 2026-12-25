@@ -126,7 +126,7 @@ function draw(){
    const acts=el('div','acts'),like=el('button'),talk=el('button'),rep=el('button','','신고');
    talk.innerHTML=ic('c');talk.setAttribute('aria-label','댓글');acts.append(like,talk,rep);talk.onclick=()=>inp.focus();
    like.onclick=async()=>{if(!db)return;if(!accs.length){note('좋아요를 누르려면 계정을 추가해 주세요.');return}const by=$('#acc').value,r=db.doc('likes/'+p.id+'_'+hex(by));try{(await r.get()).exists?await r.delete():await r.set({post:p.id,by})}catch(x){note('좋아요를 저장하지 못했어요.')}};
-   rep.onclick=async()=>{try{await db.doc('reports/'+p.id).set({post:p.id,at:Date.now()});rep.textContent='신고됨';rep.disabled=true}catch(x){note('신고하지 못했어요.')}};if(mine.includes(p.id))who.append(delBtn('posts',p.id));
+   rep.onclick=async()=>{try{await db.doc('reports/'+p.id+'_'+Date.now()+Math.random().toString(36).slice(2,7)).set({post:p.id,at:Date.now()});rep.textContent='신고됨';rep.disabled=true}catch(x){note('신고하지 못했어요.')}};if(mine.includes(p.id))who.append(delBtn('posts',p.id));
    inp.placeholder='댓글 달기';inp.maxLength=200;f.append(inp,go);
    f.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim(),by=$('#acc').value;if(!t||!db)return;
     if(!accs.length){note('댓글을 달려면 먼저 계정을 추가해 주세요.');return}
