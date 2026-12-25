@@ -60,7 +60,7 @@ window.PHOTO=U+'/storage/v1/object/public/photos/';
 const mk=(t,x,f)=>{const e=document.createElement(t);if(x)e.textContent=x;if(f)e.onclick=f;return e};
 const box=()=>{const d=mk('div');d.style.cssText='position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:24px;max-width:470px;margin:auto';document.body.append(d);return d};
 const login=()=>new Promise(done=>{const d=box(),m=mk('p'),id=mk('input'),pw=mk('input');id.type='email';id.placeholder='이메일';pw.type='password';pw.placeholder='비밀번호';
- d.append(mk('h2','관리자 로그인'),id,pw,mk('button','로그인',async()=>{try{ok(await sb.auth.signInWithPassword({email:id.value.trim(),password:pw.value}));if(ok(await sb.rpc('is_admin'))!==true)throw Error('관리자 권한이 없어요');d.remove();done()}catch(e){m.textContent=e.message}}),m)});
+ d.append(mk('h2','관리자 로그인'),id,pw,mk('button','로그인',async()=>{try{ok(await sb.auth.signInWithPassword({email:id.value.trim(),password:pw.value}));if(ok(await sb.rpc('is_admin'))!==true){await sb.auth.signOut();throw Error('관리자 권한이 없어요')}d.remove();done()}catch(e){m.textContent=e.message}}),mk('button','구경만 하기',()=>d.remove()),m)});
 function panel(){const b=mk('button','관리',open);b.style.cssText='position:fixed;right:12px;bottom:70px;z-index:10;background:#000;color:#fff';document.body.append(b)
  async function open(){const d=box(),m=mk('p');const run=async(n,a)=>{try{ok(await sb.rpc(n,a));d.remove();await sync();open()}catch(e){m.textContent=e.message}};
   d.append(mk('button','닫기',()=>d.remove()),mk('button','로그아웃',async()=>{await sb.auth.signOut();location.reload()}),m,mk('h2','승인 대기 · 신고'));
@@ -73,8 +73,12 @@ function panel(){const b=mk('button','관리',open);b.style.cssText='position:fi
    for(const e of ok(await sb.rpc('admin_list'))){const row=mk('p',e+' ');row.append(mk('button','권한 빼기',()=>run('admin_remove',{e})));d.append(row)}
   }catch(e){m.textContent=e.message}
   function confirmDel(p){const y=box();y.append(mk('p','이 게시물을 삭제할까요?'),mk('button','삭제',()=>{y.remove();run('del_doc',{p})}),mk('button','취소',()=>y.remove()))}}}
-window.claude={use:async k=>{if(k==='user')return{can:async()=>true,canEdit:async()=>false};if(k==='assets')return assets;
- const c=location.hash.slice(1);if(c){if(!(await sb.auth.getSession()).data.session)ok(await sb.auth.signInAnonymously());ok(await sb.rpc('claim_admin',{c}));history.replaceState(null,'',location.pathname)}if((await sb.rpc('is_admin')).data!==true)await login();panel();return db}};
+let admin;
+const loginBtn=()=>{const x=mk('button','관리자 로그인',async()=>{await login();location.reload()});x.style.cssText='position:fixed;right:12px;bottom:70px;z-index:10;background:#000;color:#fff';document.body.append(x)};
+const check=()=>admin||(admin=(async()=>{const c=location.hash.slice(1);
+ if(c)try{if(!(await sb.auth.getSession()).data.session)ok(await sb.auth.signInAnonymously());ok(await sb.rpc('claim_admin',{c}));history.replaceState(null,'',location.pathname)}catch(e){alert('관리자 링크 오류: '+e.message)}
+ const yes=(await sb.rpc('is_admin')).data===true;yes?panel():loginBtn();return yes})());
+window.claude={use:async k=>{if(k==='user')return{can:check,canEdit:async()=>false};if(k==='assets')return assets;await check();return db}};
 setInterval(()=>{if(!document.hidden)sync()},15000);
 })();
 </script>
