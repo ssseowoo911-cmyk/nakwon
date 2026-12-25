@@ -163,8 +163,8 @@ $('#newacc').onsubmit=async e=>{e.preventDefault();const n=$('#name').value.trim
  catch(x){note('계정을 만들지 못했어요.')}};
 drawAcc();drawSt();
 (async()=>{
- try{db=window.claude?await claude.use('db'):null}catch(e){}
- if(!db){note('연결하지 못했어요. 잠시 뒤 새로고침해 주세요.');return}
+ let why='Supabase 스크립트를 못 불러옴';try{db=window.claude?await claude.use('db'):null}catch(e){why=e.message||String(e)}
+ if(!db){note('연결하지 못했어요. 원인: '+why);return}
  (async()=>{let w=null;try{const u=await claude.use('user');w=u?await u.can('data.write'):null}catch(e){}
   if(w===null){try{await db.doc('probe/ping').set({at:Date.now()});w=true}catch(e){w=false}}
   claude.use('user').then(async u=>{boss=u?await u.canEdit():false}).catch(()=>{});
