@@ -180,7 +180,7 @@ $('#newacc').onsubmit=async e=>{e.preventDefault();const n=$('#name').value.trim
  const key=hex(n);
  try{const r=db.doc('accounts/'+key);if((await r.get()).exists){note('이미 있는 이름이에요.');return}
   await r.set({name:n});accs.push(n);save('accs',accs);drawAcc(n);draw();$('#name').value='';$('#newacc').hidden=true;note('')}
- catch(x){note('계정을 만들지 못했어요.')}};
+ catch(x){const why='계정을 만들지 못했어요. 원인: '+(x.message||x);note(why);alert(why)}};
 drawAcc();drawSt();
 (async()=>{
  let why='Supabase 스크립트를 못 불러옴';try{db=window.claude?await claude.use('db'):null}catch(e){why=e.message||String(e)}
