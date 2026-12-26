@@ -53,6 +53,7 @@ const ok=r=>{if(r.error)throw r.error;return r.data};
 const subs=[];let rows=[],last=null;
 const emit=s=>s.cb({docs:rows.filter(r=>r.path.startsWith(s.c+'/')).map(r=>({id:r.path.slice(s.c.length+1),data:()=>r.data}))});
 window.HEARTS={};
+window.anonComment=async(cid,post,t)=>{ok(await sb.rpc('add_anon_comment',{cid,post_id:post,body:t}));await sync()};
 window.setExtra=async(id,num)=>{ok(await sb.rpc('set_extra',{post_path:'posts/'+id,num}));await sync()};
 async function hearts(){const r=await sb.rpc('heart_counts');if(r.error)return;const h=Object.fromEntries((r.data||[]).map(x=>[x.post,Number(x.n)]));if(JSON.stringify(h)!==JSON.stringify(window.HEARTS)){window.HEARTS=h;window.draw&&window.draw()}}
 window.guestHeart=async(post,dev,on)=>{ok(await sb.rpc('toggle_heart',{post_path:'posts/'+post,dev,liked:on}));await hearts()};
@@ -161,11 +162,11 @@ function draw(){
     if(!window.ADMIN){const got=load('hearted'),on=!got.includes(p.id);let dev='';try{dev=localStorage.getItem('dev')||crypto.randomUUID();localStorage.setItem('dev',dev)}catch(e){dev=crypto.randomUUID()}like.disabled=true;
      const next=on?[...got,p.id]:got.filter(x=>x!==p.id);save('hearted',next);try{await window.guestHeart(p.id,dev,on);draw()}catch(e){save('hearted',got);alert('하트를 누르지 못했어요. 원인: '+(e.message||e))}like.disabled=false;return}if(!accs.length){note('좋아요를 누르려면 계정을 추가해 주세요.');return}const by=$('#acc').value,r=db.doc('likes/'+p.id+'_'+hex(by));try{(await r.get()).exists?await r.delete():await r.set({post:p.id,by})}catch(x){note('좋아요를 저장하지 못했어요.')}};
    rep.onclick=async()=>{try{await db.doc('reports/'+p.id+'_'+Date.now()+Math.random().toString(36).slice(2,7)).set({post:p.id,at:Date.now()});rep.textContent='신고됨';rep.disabled=true}catch(x){note('신고하지 못했어요.')}};who.append(delBtn('posts',p.id));
-   inp.placeholder='댓글 달기';inp.maxLength=200;f.append(inp,go);
+   inp.placeholder='댓글 달기';inp.maxLength=200;const an=el('button','','익명');an.type='button';an.setAttribute('aria-pressed','false');an.onclick=()=>an.setAttribute('aria-pressed',String(an.classList.toggle('on')));f.append(an,inp,go);
    f.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim(),by=$('#acc').value;if(!t||!db)return;
-    if(!accs.length){note('댓글을 달려면 먼저 계정을 추가해 주세요.');return}
+    const anon=an.classList.contains('on');if(!anon&&!accs.length){note('댓글을 달려면 먼저 계정을 추가해 주세요.');return}
     go.disabled=true;const cid='c'+Date.now()+Math.random().toString(36).slice(2,7);
-    try{mine.push(cid);save('mine',mine);await db.doc('comments/'+cid).set({post:p.id,by,text:t,at:Date.now()});inp.value='';note('')}catch(x){note('댓글을 올리지 못했어요. 쓰기 권한을 확인해 주세요.')}go.disabled=false};
+    try{mine.push(cid);save('mine',mine);if(anon)await window.anonComment(cid,p.id,t);else await db.doc('comments/'+cid).set({post:p.id,by,text:t,at:Date.now()});inp.value='';note('')}catch(x){alert('댓글을 올리지 못했어요. 원인: '+(x.message||x))}go.disabled=false};
    a.append(who,p.own?(p.img?pic(p):el('div','card',p.text)):shot(p),acts,(()=>{const d=el('div','c');d.append(el('b','',p.own?p.by:'낙원고등학교 대신 전해드립니다'),el('span','',p.own?(p.img?p.text:''):p.by?'@'+p.by:'#익'),el('div','time',new Date(p.at).toLocaleDateString('ko-KR',{month:'long',day:'numeric'})));return d})(),list,f);b={a,list,like};boxes.set(p.id,b)
   }
   if(feed.children[i]!==b.a)feed.insertBefore(b.a,feed.children[i]||null);
