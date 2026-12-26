@@ -53,6 +53,7 @@ const ok=r=>{if(r.error)throw r.error;return r.data};
 const subs=[];let rows=[],last=null;
 const emit=s=>s.cb({docs:rows.filter(r=>r.path.startsWith(s.c+'/')).map(r=>({id:r.path.slice(s.c.length+1),data:()=>r.data}))});
 window.HEARTS={};
+window.setExtra=async(id,num)=>{ok(await sb.rpc('set_extra',{post_path:'posts/'+id,num}));await sync()};
 async function hearts(){const r=await sb.rpc('heart_counts');if(r.error)return;const h=Object.fromEntries((r.data||[]).map(x=>[x.post,Number(x.n)]));if(JSON.stringify(h)!==JSON.stringify(window.HEARTS)){window.HEARTS=h;window.draw&&window.draw()}}
 window.guestHeart=async(post,dev,on)=>{ok(await sb.rpc('toggle_heart',{post_path:'posts/'+post,dev,liked:on}));await hearts()};
 async function sync(){hearts().catch(()=>{});try{const t=ok(await sb.rpc('stamp'));if(t===last)return;rows=ok(await sb.rpc('list_docs'));last=t;subs.forEach(emit)}catch(e){subs.forEach(s=>s.fail(e))}}
@@ -128,7 +129,7 @@ function acc(n){const{id,...a}=accounts.find(x=>x.name===n)||{};return a}
 function drawInbox(){const me=accs.length?$('#acc').value:'';const names=[me,...follows.filter(f=>f.from===me).map(f=>f.to)].filter(Boolean);
  $('#memos').replaceChildren(...names.map(n=>{const b=el('button','memo');b.append(el('small','',acc(n).memo||(n===me?'메모 남기기':'')),av(n),el('span','',n===me?'내 메모':n));b.onclick=()=>{if(n===me)$('#mf').hidden=!$('#mf').hidden;else open_(n)};return b}))}
 $('#mf').onsubmit=async e=>{e.preventDefault();const n=$('#acc').value;if(!db||!accs.length)return;try{await db.doc('accounts/'+hex(n)).set({...acc(n),name:n,memo:$('#memo').value.trim()});$('#memo').value='';$('#mf').hidden=true}catch(x){note('메모를 저장하지 못했어요.')}};
-async function removeAcc(n){const k=hex(n);try{const paths=[...posts.filter(p=>p.by===n).map(p=>'posts/'+p.id),...comments_(n),...stories.filter(x=>x.by===n).map(x=>'stories/'+x.id),...likes.filter(x=>x.by===n).map(x=>'likes/'+x.id),...follows.filter(f=>f.from===n||f.to===n).map(f=>'follows/'+f.id),'accounts/'+k];for(const p of paths)await db.doc(p).delete();accs=accs.filter(a=>a!==n);save('accs',accs);viewing=null;drawAcc();draw();drawSt();drawFind();note('계정을 삭제했어요.')}catch(x){note('계정을 다 삭제하지 못했어요. 다시 눌러 주세요.')}}
+async function removeAcc(n){const k=hex(n);try{const paths=[...follows.filter(f=>f.from===n||f.to===n).map(f=>'follows/'+f.id),'accounts/'+k];for(const p of paths)await db.doc(p).delete();accs=accs.filter(a=>a!==n);save('accs',accs);viewing=null;drawAcc();draw();drawSt();drawFind();note('계정을 삭제했어요.')}catch(x){note('계정을 다 삭제하지 못했어요. 다시 눌러 주세요.')}}
 const comments_=n=>coms.filter(c=>c.by===n).map(c=>'comments/'+c.id);
 function open_(n){viewing=n;drawMe();tab('me')}
 function drawFind(){const q=$('#q').value.trim().toLowerCase(),me=$('#acc').value;const l=[{name:OFF},...accounts.filter(a=>a.name!==OFF)].filter(a=>a.name.toLowerCase().includes(q));$('#res').replaceChildren(...l.map(a=>{const r=el('div','row'),b=el('b','',a.name);b.onclick=()=>open_(a.name);r.append(av(a.name),b);if(a.name!==me)r.append(folBtn(a.name));return r}));if(!l.length)$('#res').append(el('div','mut','검색 결과가 없어요.'))}
@@ -154,7 +155,7 @@ function draw(){
    who.append(av(p.own?p.by:OFF),el('span','',p.own?p.by:OFF));who.onclick=e=>{if(!e.target.closest('button'))open_(p.own?p.by:OFF)};
    const acts=el('div','acts'),like=el('button'),talk=el('button'),rep=el('button','','신고');
    talk.innerHTML=ic('c');talk.setAttribute('aria-label','댓글');const hb=el('button','','하트 수');acts.append(like,talk,hb,rep);hb.onclick=async()=>{const cur=posts.find(x=>x.id===p.id);if(!cur||!db)return;const v=prompt('하트 수를 숫자로 입력하세요');if(v===null)return;const num=Math.floor(Number(v.replace(/,/g,'').trim()));if(!v.trim()||!(num>=0)){alert('숫자만 입력해 주세요.');return}
-    const{id,...data}=cur;try{await db.doc('posts/'+id).set({...data,extra:num-likes.filter(l=>l.post===id).length-((window.HEARTS||{})[id]||0)})}catch(e){alert('저장하지 못했어요. 원인: '+(e.message||e))}};talk.onclick=()=>inp.focus();
+    const id=cur.id;try{await window.setExtra(id,num-likes.filter(l=>l.post===id).length-((window.HEARTS||{})[id]||0))}catch(e){alert('저장하지 못했어요. 원인: '+(e.message||e))}};talk.onclick=()=>inp.focus();
    like.onclick=async()=>{if(!db)return;
     if(!window.ADMIN){const got=load('hearted'),on=!got.includes(p.id);let dev='';try{dev=localStorage.getItem('dev')||crypto.randomUUID();localStorage.setItem('dev',dev)}catch(e){dev=crypto.randomUUID()}like.disabled=true;
      const next=on?[...got,p.id]:got.filter(x=>x!==p.id);save('hearted',next);try{await window.guestHeart(p.id,dev,on);draw()}catch(e){save('hearted',got);alert('하트를 누르지 못했어요. 원인: '+(e.message||e))}like.disabled=false;return}if(!accs.length){note('좋아요를 누르려면 계정을 추가해 주세요.');return}const by=$('#acc').value,r=db.doc('likes/'+p.id+'_'+hex(by));try{(await r.get()).exists?await r.delete():await r.set({post:p.id,by})}catch(x){note('좋아요를 저장하지 못했어요.')}};
