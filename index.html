@@ -77,7 +77,7 @@ let admin;
 const loginBtn=()=>{const x=mk('button','관리자 로그인',async()=>{await login();location.reload()});x.style.cssText='position:fixed;right:12px;bottom:70px;z-index:10;background:#000;color:#fff';document.body.append(x)};
 const check=()=>admin||(admin=(async()=>{const c=location.hash.slice(1);
  if(c)try{if(!(await sb.auth.getSession()).data.session)ok(await sb.auth.signInAnonymously());ok(await sb.rpc('claim_admin',{c}));history.replaceState(null,'',location.pathname)}catch(e){alert('관리자 링크 오류: '+e.message)}
- const yes=(await sb.rpc('is_admin')).data===true;yes?panel():loginBtn();return yes})());
+ const yes=(await sb.rpc('is_admin')).data===true;window.ADMIN=yes;yes?panel():loginBtn();return yes})());
 window.claude={use:async k=>{if(k==='user')return{can:check,canEdit:async()=>false};if(k==='assets')return assets;await check();return db}};
 setInterval(()=>{if(!document.hidden)sync()},15000);
 })();
@@ -195,7 +195,7 @@ drawAcc();drawSt();
  db.collection('posts').onSnapshot(s=>{posts=rows(s).sort((a,b)=>b.at-a.at);note(posts.length?'':'아직 게시물이 없어요. DM에서 첫 글을 보내 보세요.');draw()},fail);
  db.collection('stories').onSnapshot(s=>{stories=rows(s).sort((a,b)=>b.at-a.at);drawSt()},fail);
  const all=()=>{draw();drawSt();drawFind();drawInbox()};
- db.collection('accounts').onSnapshot(s=>{accounts=rows(s);all()},fail);
+ db.collection('accounts').onSnapshot(s=>{accounts=rows(s);if(window.ADMIN){const cur=$('#acc').value;accs=accounts.map(a=>a.name).filter(n=>n!==OFF);drawAcc(accs.includes(cur)?cur:undefined)}all()},fail);
  db.collection('follows').onSnapshot(s=>{follows=rows(s);all()},fail);
  db.collection('likes').onSnapshot(s=>{likes=rows(s);draw()},fail);
  db.collection('comments').onSnapshot(s=>{coms=rows(s);draw()},fail);
